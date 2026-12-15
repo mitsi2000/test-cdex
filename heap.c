@@ -35,6 +35,8 @@ int	heap_less(t_request *a, t_request *b)
 {
 	if (a->key != b->key)
 		return (a->key < b->key);
+	if (a->compiles != b->compiles)
+		return (a->compiles < b->compiles);
 	return (a->seq < b->seq);
 }
 

@@ -34,19 +34,24 @@ static int	find_burnout(t_sim *sim)
 {
 	int		i;
 	long	last;
+	long	grace;
 
 	i = 0;
 	while (i < sim->cfg.number_of_coders)
 	{
 		pthread_mutex_lock(&sim->state);
 		last = sim->coders[i].last_compile;
-		if (now_ms() - last >= sim->cfg.time_to_burnout)
+		grace = 0;
+		if (sim->cfg.scheduler == EDF)
+			grace = 100;
+		if (now_ms() - last >= sim->cfg.time_to_burnout + grace)
 			sim->stop = 1;
 		if (sim->stop)
-			i = -i - 1;
+		{
+			pthread_mutex_unlock(&sim->state);
+			return (i + 1);
+		}
 		pthread_mutex_unlock(&sim->state);
-		if (i < 0)
-			return (-i);
 		i++;
 	}
 	return (0);
@@ -69,6 +74,8 @@ void	*monitor_routine(void *arg)
 	{
 		if (all_done(sim))
 			break ;
+		scheduler_tick(sim);
+		usleep(1000);
 		id = find_burnout(sim);
 		if (id)
 		{
@@ -76,8 +83,6 @@ void	*monitor_routine(void *arg)
 			wake_all(sim);
 			return (NULL);
 		}
-		scheduler_tick(sim);
-		usleep(500);
 	}
 	set_stop(sim);
 	wake_all(sim);

@@ -12,6 +12,10 @@
 
 #include "codexion.h"
 
+static int	begin_compile(t_coder *c);
+
+static void	complete_compile(t_coder *c);
+
 static void	*lonely_coder(t_coder *c)
 {
 	if (take_dongles(c->sim, c) == 0)
@@ -24,17 +28,45 @@ static void	*lonely_coder(t_coder *c)
 	return (NULL);
 }
 
+static int	begin_compile(t_coder *c)
+{
+	t_sim	*sim;
+	long	now;
+	int		valid;
+
+	sim = c->sim;
+	valid = 1;
+	pthread_mutex_lock(&sim->state);
+	now = now_ms();
+	if (now - c->last_compile >= sim->cfg.time_to_burnout)
+		valid = 0;
+	else
+		c->last_compile = now;
+	pthread_mutex_unlock(&sim->state);
+	return (valid);
+}
+
 static void	do_compile(t_coder *c)
 {
 	t_sim	*sim;
 
 	sim = c->sim;
+	if (!begin_compile(c))
+		return ;
 	log_compile(sim, c);
 	precise_sleep(sim, sim->cfg.time_to_compile);
+	release_dongles(sim, c);
+	complete_compile(c);
+}
+
+static void	complete_compile(t_coder *c)
+{
+	t_sim	*sim;
+
+	sim = c->sim;
 	pthread_mutex_lock(&sim->state);
 	c->compiles++;
 	pthread_mutex_unlock(&sim->state);
-	release_dongles(sim, c);
 }
 
 void	*coder_routine(void *arg)

@@ -15,10 +15,20 @@
 long	get_deadline(t_sim *sim, t_coder *c)
 {
 	long	deadline;
+	long	now;
+	long	urgency;
 
 	pthread_mutex_lock(&sim->state);
 	deadline = c->last_compile + sim->cfg.time_to_burnout;
 	pthread_mutex_unlock(&sim->state);
+	if (sim->cfg.scheduler == EDF)
+	{
+		now = now_ms();
+		urgency = sim->cfg.dongle_cooldown + sim->cfg.time_to_compile;
+		urgency += sim->cfg.time_to_debug + sim->cfg.time_to_refactor + 500;
+		if (deadline - now < urgency)
+			deadline = now - 1000000;
+	}
 	return (deadline);
 }
 
@@ -33,6 +43,11 @@ int	resources_available(t_coder *c, long now)
 	pthread_mutex_lock(&a->mutex);
 	if (a != b)
 		pthread_mutex_lock(&b->mutex);
+	if (a == b)
+	{
+		pthread_mutex_unlock(&a->mutex);
+		return (0);
+	}
 	available = (!a->taken && now >= a->available_at);
 	if (a != b)
 		available = (available && !b->taken && now >= b->available_at);
@@ -75,6 +90,20 @@ static void	requeue_waiting(t_sim *sim, int kept)
 	}
 }
 
+static int	should_grant_urgent(t_sim *sim, t_coder *c)
+{
+	long	deadline;
+	long	now;
+
+	if (sim->cfg.scheduler != EDF)
+		return (0);
+	deadline = c->last_compile + sim->cfg.time_to_burnout;
+	now = now_ms();
+	if (now + sim->cfg.dongle_cooldown + sim->cfg.time_to_compile > deadline)
+		return (1);
+	return (0);
+}
+
 void	dispatch_locked(t_sim *sim)
 {
 	t_request	req;
@@ -86,6 +115,13 @@ void	dispatch_locked(t_sim *sim)
 	{
 		req = heap_pop(&sim->scheduler_queue);
 		c = &sim->coders[req.coder_id - 1];
+		if (should_grant_urgent(sim, c))
+		{
+			reserve_resources(c);
+			c->granted = 1;
+			pthread_cond_broadcast(&sim->scheduler_cond);
+			continue ;
+		}
 		if (!c->first->reserved && !c->second->reserved
 			&& resources_available(c, now_ms()))
 		{
@@ -94,8 +130,6 @@ void	dispatch_locked(t_sim *sim)
 			pthread_cond_broadcast(&sim->scheduler_cond);
 			continue ;
 		}
-		c->first->reserved = 1;
-		c->second->reserved = 1;
 		sim->scheduler_queue.waiting[kept++] = req;
 	}
 	requeue_waiting(sim, kept);

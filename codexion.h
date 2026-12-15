@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   codexion.h                                         :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: mitrakot <mitrakot@student.42antananari    +#+  +:+       +#+        */
+/*   By: topnomen <topnomen@student.42antananari    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/10 17:09:40 by mitrakot          #+#    #+#             */
-/*   Updated: 2026/12/15 00:09:49 by mitrakot         ###   ########.fr       */
+/*   Updated: 2026/12/16 01:58:18 by topnomen         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -44,6 +44,7 @@ typedef struct s_request
 	long	key;
 	long	seq;
 	int		coder_id;
+	int		compiles;
 }	t_request;
 
 typedef struct s_heap

@@ -35,6 +35,7 @@ int	take_dongles(t_sim *sim, t_coder *c)
 	pthread_mutex_lock(&sim->scheduler_mutex);
 	req.seq = sim->request_seq++;
 	req.coder_id = c->id;
+	req.compiles = c->compiles;
 	c->granted = 0;
 	if (heap_push(&sim->scheduler_queue, req))
 	{
